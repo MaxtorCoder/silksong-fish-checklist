@@ -744,6 +744,11 @@ footer a {
   border-color: #3a6560;
 }
 
+.map-tools button[aria-pressed=true] {
+  background: var(--panel-hi);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
 .map-view {
   position: relative;
   flex: 1;
@@ -818,6 +823,41 @@ footer a {
 
 .map-view .dot {
   stroke: #0b1517;
+}
+
+/* Game art: the room sprites draw the map; fishing rooms are tinted over them */
+
+.map-view .art-layer {
+  display: none;
+  pointer-events: none;
+}
+
+.map-view svg.art .art-layer {
+  display: inline;
+}
+
+.map-view svg.art .base {
+  display: none;
+}
+
+.map-view svg.art .room:not(.dot) {
+  fill-opacity: 0.4;
+}
+
+.map-view svg.art .room.dim:not(.dot) {
+  fill-opacity: 0;
+}
+
+.map-view svg.art.fish-mode .art-layer {
+  opacity: 0.45;
+}
+
+.map-view svg.art.fish-mode .room:not(.dot) {
+  fill-opacity: 0.6;
+}
+
+.map-view svg.art.fish-mode .room.dim:not(.dot) {
+  fill-opacity: 0;
 }
 
 .map-view .spot-box {

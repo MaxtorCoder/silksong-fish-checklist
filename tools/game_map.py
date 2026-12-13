@@ -13,7 +13,7 @@ beside the world map.
 import os
 
 import UnityPy
-from PIL import Image
+from PIL import Image, ImageChops
 
 ROOT = "Game_Map_Hornet"
 SCALE = 32  # SVG units per map unit; outlines are traced at this resolution
@@ -21,6 +21,8 @@ SIMPLIFY = 0.75  # outline tolerance in SVG units
 MIN_LOOP_AREA = 6  # outline loops below this area (SVG units squared) are dropped
 STATE_ROUGH = 1  # GameMapScene.States.Rough: the renderer shows a dotted outline, fullSprite the room
 SPRITE_BUNDLES = ["hud_assets_all.bundle"]  # map sprites outside the hornet_map atlases
+ART_WIDTH = 4096  # room art sheet width in pixels
+ART_GAP = 2  # transparent pixels between sprites in the sheet
 
 
 def _dp(points, eps):
@@ -137,9 +139,10 @@ def path_data(loops):
 class GameMap:
     """Rooms and area labels of the in-game map.
 
-    rooms: name -> {name, zone, group, x, y, w, h, loops, tight}. (x, y) is the room centre
-    and (w, h) the sprite size in map units (y up); group is the island group or None for the
-    world map; loops the outline around the centre
+    rooms: name -> {name, zone, group, x, y, w, h, sprite, flip, tint, loops, tight}. (x, y)
+    is the room centre and (w, h) the sprite size in map units (y up); group is the island
+    group or None for the world map; sprite the Sprite path id, flip (x, y) and tint the
+    renderer's RGBA colour as the game draws it; loops the outline around the centre
     in SVG units; tight the outline's (left, bottom, right, top) around the centre in map units,
     None for an empty sprite. Rooms the map does not draw (interiors, arenas) have no sprite:
     size 0 and no loops, only a position. A scene's room can be split over several objects
@@ -204,8 +207,10 @@ class GameMap:
                 "w": s.m_Rect.width / s.m_PixelsToUnits * abs(sx) if s else 0.0,
                 "h": s.m_Rect.height / s.m_PixelsToUnits * abs(sy) if s else 0.0,
             }
-            flip = ((sx < 0) != bool(r.get("m_FlipX")), (sy < 0) != bool(r.get("m_FlipY")))
-            room["loops"] = self._trace(room, s, flip) if s else []
+            room["sprite"] = sprite if s else None
+            room["flip"] = ((sx < 0) != bool(r.get("m_FlipX")), (sy < 0) != bool(r.get("m_FlipY")))
+            room["tint"] = tuple(r.get("m_Color", {}).get(k, 1.0) for k in "rgba")
+            room["loops"] = self._trace(room, self._image(room)) if s else []
             room["tight"] = None
             if room["loops"]:
                 xs = [p[0] / SCALE for loop in room["loops"] for p in loop]
@@ -303,14 +308,9 @@ class GameMap:
                 max(b[2] for b in boxes), max(b[3] for b in boxes))
 
     @staticmethod
-    def _trace(room, sprite, flip):
-        """Outline loops of a room sprite around the room centre, in SVG units (y down)."""
+    def _trace(room, img):
+        """Outline loops of a room's sprite image around the room centre, in SVG units (y down)."""
         w, h = max(1, round(room["w"] * SCALE)), max(1, round(room["h"] * SCALE))
-        img = sprite.image.convert("RGBA")
-        if flip[0]:
-            img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        if flip[1]:
-            img = img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         alpha = img.getchannel("A").resize((w, h), Image.Resampling.BOX)
         mask = alpha.point(lambda v: 1 if v >= 128 else 0).tobytes()
         kx, ky = room["w"] * SCALE / w, room["h"] * SCALE / h
@@ -371,6 +371,56 @@ class GameMap:
             label["x"], label["y"] = round(label["x"] * SCALE), round(-label["y"] * SCALE)
             label["line"] = lines.get((label["x"], label["y"]), 0)
             lines[(label["x"], label["y"])] = label["line"] + 1
+
+    def _image(self, room, tinted=False):
+        """The room's sprite as RGBA, flipped as drawn; tinted multiplies in its renderer colour."""
+        img = self.sprites[room["sprite"]].read().image.convert("RGBA")
+        if room["flip"][0]:
+            img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        if room["flip"][1]:
+            img = img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        if tinted:
+            tint = Image.new("RGBA", img.size, tuple(round(c * 255) for c in room["tint"]))
+            img = ImageChops.multiply(img, tint)
+        return img
+
+    def write_art(self, path):
+        """Packs every drawn room's sprite, coloured as in game, into one lossless WebP sheet.
+
+        Sprites are trimmed to their opaque pixels and packed in rows, tallest first, ART_WIDTH
+        wide with ART_GAP transparent pixels between them. Returns the sheet size and a list in
+        drawing order of [x, y, w, h, sx, sy, sw, sh]: the trimmed sprite on the map in SVG
+        units, and its rectangle in the sheet in pixels.
+        """
+        items = []
+        for room in self.rooms.values():
+            if not room["loops"]:
+                continue
+            img = self._image(room, tinted=True)
+            box = img.getbbox()
+            if box:
+                items.append((room, img.crop(box), box, img.size))
+        x = y = row = 0
+        at = {}
+        for room, img, _, _ in sorted(items, key=lambda i: -i[1].height):
+            if x + img.width > ART_WIDTH:
+                x, y, row = 0, y + row + ART_GAP, 0
+            at[room["name"]] = (x, y)
+            x += img.width + ART_GAP
+            row = max(row, img.height)
+        sheet = Image.new("RGBA", (ART_WIDTH, y + row))
+        placed = []
+        for room, img, box, size in items:
+            sx, sy = at[room["name"]]
+            sheet.paste(img, (sx, sy))
+            kx, ky = room["w"] / size[0], room["h"] / size[1]
+            left = room["x"] - room["w"] / 2 + box[0] * kx
+            top = room["y"] + room["h"] / 2 - box[1] * ky
+            placed.append([round(left * SCALE, 1), round(-top * SCALE, 1),
+                           round(img.width * kx * SCALE, 1), round(img.height * ky * SCALE, 1),
+                           sx, sy, img.width, img.height])
+        sheet.save(path, "WEBP", lossless=True, method=6)
+        return sheet.size, placed
 
     @staticmethod
     def outline(room):

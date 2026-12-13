@@ -566,8 +566,11 @@ def room_extras(spot_lists):
     return sorted(merged.values(), key=lambda e: (EXTRA_ORDER.index(e["kind"]), -(e["chance"] or 0), e["name"]))
 
 
-def write_map_js(path, game_map, spots, extras, scene_names):
+def write_map_js(path, game_map, spots, extras, scene_names, art):
     """MAP: the traced in-game map with every fishing room and spot on it, in SVG units.
+
+    art: {src, size, rooms} for the room art sheet that GameMap.write_art made; rooms in
+    drawing order, each [x, y, w, h, sx, sy, sw, sh].
 
     rooms: scene -> {name, area, note, other, d (outline path), box [x, y, w, h], dot, spots};
     other lists the catches besides fish (spot_extras merged over the room); spots
@@ -629,6 +632,9 @@ def write_map_js(path, game_map, spots, extras, scene_names):
         out.write(f'"labels":{dump(labels)},\n')
         out.write(f'"insets":{dump(insets)},\n')
         out.write(f'"base":{dump(path_data(base))},\n')
+        out.write(f'"art":{{"src":{dump(art["src"])},"size":{dump(art["size"])},"rooms":[\n')
+        out.write(",\n".join(dump(r) for r in art["rooms"]))
+        out.write("\n]},\n")
         out.write('"rooms":{\n')
         out.write(",\n".join(f"{dump(k)}:{dump(v)}" for k, v in rooms.items()))
         out.write("\n}\n};\n")
@@ -654,6 +660,8 @@ def main():
     ap.add_argument("--game", required=True, help="Hollow Knight Silksong install folder")
     ap.add_argument("--out", default=os.path.join(repo, "data", "fish.js"), help="fish.js to rewrite")
     ap.add_argument("--map-out", default=os.path.join(repo, "data", "map.js"), help="map.js to rewrite")
+    ap.add_argument("--art-out", default=os.path.join(repo, "images", "map", "rooms.webp"),
+                    help="room art sheet to rewrite; map.js links it relative to the page")
     ap.add_argument("--cache", help="JSON file for the scene scan; reused when it exists")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     args = ap.parse_args()
@@ -706,7 +714,11 @@ def main():
 
     print("tracing the game map")
     game_map = GameMap(aa_dir, {pid: name for name, pid in script_ids.items()}, loc)
-    write_map_js(args.map_out, game_map, spots, spot_extras(spots, assets, item_names), set(scenes))
+    os.makedirs(os.path.dirname(args.art_out), exist_ok=True)
+    size, placed = game_map.write_art(args.art_out)
+    art = {"src": os.path.relpath(args.art_out, repo).replace(os.sep, "/"), "size": list(size), "rooms": placed}
+    print(f"wrote {args.art_out}: {size[0]}x{size[1]}, {len(placed)} rooms, {os.path.getsize(args.art_out) / 1e6:.2f} MB")
+    write_map_js(args.map_out, game_map, spots, spot_extras(spots, assets, item_names), set(scenes), art)
 
 
 if __name__ == "__main__":

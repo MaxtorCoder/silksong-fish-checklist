@@ -9,12 +9,14 @@ const FishMap = (() => {
   const DOT_RADIUS = 9;
   const WIDE = window.matchMedia("(min-width: 1100px)");
   const OTHER_NAMES = { rosaries: "Rosaries", junk: "Junk" };
+  const ART_KEY = "silksong-map-art";
 
   const box = { x: 0, y: 0, w: 1, h: 1 };
   const rooms = new Map();
   const roomFish = new Map();
-  let panel, view, svg, tip, labelGroup, chanceGroup;
+  let panel, view, svg, tip, labelGroup, chanceGroup, artGroup;
   let built = false;
+  let artOn = false;
   let selected = null;
   let pinned = null;
 
@@ -56,6 +58,8 @@ const FishMap = (() => {
     for (const inset of MAP.insets)
       svg.append(svgEl("rect", { x: inset.x, y: inset.y, width: inset.w, height: inset.h, rx: 10 }, "inset-box"));
     svg.append(svgEl("path", { d: MAP.base }, "base"));
+    artGroup = svgEl("g", null, "art-layer");
+    svg.append(artGroup);
     const roomGroup = svgEl("g");
     const spotGroup = svgEl("g");
     for (const [id, r] of Object.entries(MAP.rooms)) {
@@ -96,6 +100,51 @@ const FishMap = (() => {
     chanceGroup = svgEl("g");
     svg.append(labelGroup, chanceGroup);
     built = true;
+  }
+
+  // Game art: each room cut from the sheet by a nested SVG whose viewBox is the sprite's
+  // rectangle in the sheet. The sheet downloads the first time the art is switched on.
+
+  function fillArt() {
+    const [width, height] = MAP.art.size;
+    for (const [x, y, w, h, sx, sy, sw, sh] of MAP.art.rooms) {
+      const frame = svgEl("svg", {
+        x,
+        y,
+        width: w,
+        height: h,
+        viewBox: sx + " " + sy + " " + sw + " " + sh,
+        preserveAspectRatio: "none",
+      });
+      frame.append(svgEl("image", { href: MAP.art.src, width, height }));
+      artGroup.append(frame);
+    }
+  }
+
+  function setArt(on) {
+    artOn = on;
+    try {
+      localStorage.setItem(ART_KEY, on ? "1" : "0");
+    } catch (e) {}
+    const button = $("mapArt");
+    button.setAttribute("aria-pressed", String(on));
+    if (!on || artGroup.childElementCount) {
+      svg.classList.toggle("art", on);
+      return;
+    }
+    button.textContent = "Loading...";
+    const sheet = new Image();
+    sheet.onload = () => {
+      fillArt();
+      button.textContent = "Game art";
+      svg.classList.toggle("art", artOn);
+    };
+    sheet.onerror = () => {
+      button.textContent = "Game art";
+      button.setAttribute("aria-pressed", "false");
+      artOn = false;
+    };
+    sheet.src = MAP.art.src;
   }
 
   // View: the visible part of the map in SVG units, kept at the element's aspect ratio.
@@ -167,6 +216,7 @@ const FishMap = (() => {
 
   function paint() {
     chanceGroup.replaceChildren();
+    svg.classList.toggle("fish-mode", selected != null);
     if (selected != null)
       paintFish();
     else
@@ -456,6 +506,12 @@ const FishMap = (() => {
       build();
       paint();
       fitCurrent();
+      let stored = null;
+      try {
+        stored = localStorage.getItem(ART_KEY);
+      } catch (e) {}
+      if (stored === "1")
+        setArt(true);
     } else {
       applyView();
       paint();
@@ -502,6 +558,7 @@ const FishMap = (() => {
     $("mapZoomIn").addEventListener("click", () => centre(0.7));
     $("mapZoomOut").addEventListener("click", () => centre(1 / 0.7));
     $("mapFit").addEventListener("click", fitCurrent);
+    $("mapArt").addEventListener("click", () => setArt(!artOn));
     $("mapClose").addEventListener("click", close);
     new ResizeObserver(() => {
       if (built && isOpen())
