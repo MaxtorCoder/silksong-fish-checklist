@@ -51,6 +51,7 @@ TIER = {0: "Common", 1: "Uncommon", 2: "Rare"}
 LURE_REGULAR, LURE_LAVA, LURE_LIFEBLOOD = 0, 1, 2
 BEHAVIOUR_ITEM, BEHAVIOUR_CURRENCY, BEHAVIOUR_JUNK, BEHAVIOUR_BOSS, BEHAVIOUR_NONE = 5, 6, 7, 8, 9
 EXTRA_ORDER = ["item", "boss", "rosaries", "junk", "none"]
+SPOT_MARGIN = 8  # SVG units a spot box may reach past its room's drawing (water sits on the bottom edge)
 BOSS_NAMES = {"Boss Blue Angel": "Plasmidia"}
 
 # Scene name -> (area, sub-location). Scenes not listed fall through to PREFIX.
@@ -504,10 +505,7 @@ def scene_of_piece(name, scene_names):
 
 
 def clip_rect(rect, frame):
-    """[x, y, w, h] cut to a frame {x, y, w, h}; None when nothing is left.
-
-    Island sea water spans the whole scene, wider than the island drawn in its inset.
-    """
+    """[x, y, w, h] cut to a frame {x, y, w, h}; None when nothing is left."""
     x0, y0 = max(rect[0], frame["x"]), max(rect[1], frame["y"])
     x1, y1 = min(rect[0] + rect[2], frame["x"] + frame["w"]), min(rect[1] + rect[3], frame["y"] + frame["h"])
     if x1 <= x0 or y1 < y0:
@@ -607,12 +605,15 @@ def write_map_js(path, game_map, spots, extras, scene_names, art):
             cx, cy = round(own["x"] * SCALE), round(-own["y"] * SCALE)
             rooms[scene]["dot"] = [cx, cy]
             rooms[scene]["box"] = [cx - 24, cy - 24, 48, 48]
+        # The tilemap spans the sprite's whole rect, which can reach past what the map draws
+        # (island sea water, the undrawn middle of the Abyss shaft): spots keep to the drawing.
+        bx, by, bw, bh = rooms[scene]["box"]
+        drawing = {"x": bx - SPOT_MARGIN, "y": by - SPOT_MARGIN, "w": bw + SPOT_MARGIN * 2, "h": bh + SPOT_MARGIN * 2}
         rooms[scene]["spots"] = []
-        inset = next((i for i in game_map.insets if i["group"] == own["group"]), None)
         for s in sorted(by_scene[scene], key=lambda s: s["idx"]):
             rect = game_map.scene_rect(own, s["tilemap"], s["rect"]) if s["tilemap"] and s["rect"] else None
-            if rect and inset:
-                rect = clip_rect(rect, inset)
+            if rect:
+                rect = clip_rect(rect, drawing)
             rooms[scene]["spots"].append(rect + [int(s["lava"])] if rect else None)
 
     base = [loop for name, r in game_map.rooms.items() if name not in drawn for loop in game_map.outline(r)]
