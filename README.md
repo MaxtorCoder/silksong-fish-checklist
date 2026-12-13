@@ -32,7 +32,7 @@ A checklist of all 60 catches for the Angler / Reeler's Memento in Hollow Knight
 - `FISH`: one entry per catch, with `tier`, `lure` (the lure needed to catch it at all), `lures` (every lure it can be caught with), `hint`, and `spots`.
 - `spots`: one entry per area, sorted by `chance`, the base catch chance per cast (%) in the best room of that area. `rooms` lists the rooms (scenes) in that area with their own chance and the spots in them that hold the fish, `lava` marks lava pools (Lava Lure), `note` names sub-locations.
 - `LOOT`: one-off item catches with their chance per cast.
-- `MAP`: every room of the in-game map as SVG paths. `rooms` holds the fishing rooms by scene, each with its outline and its fishing spots; `base` draws the rest. The Sea of Sorrow islands, which the game shows one at a time, sit in their own boxes beside the world map. Five fishing scenes have no map room (the sailing scenes and the Flea Caravan spa) and are listed as off the map.
+- `MAP`: every room of the in-game map as SVG paths. `rooms` holds the fishing rooms by scene, each with its outline, its fishing spots and `other`, what else bites there (one-off items, the boss, rosaries, junk, or nothing at all); `base` draws the rest. The Sea of Sorrow islands, which the game shows one at a time, sit in their own boxes beside the world map. Five fishing scenes have no map room (the sailing scenes and the Flea Caravan spa) and are listed as off the map.
 
 Areas in the `DLC_AREAS` list in `js/checklist.js` are tagged as Sea of Sorrow.
 

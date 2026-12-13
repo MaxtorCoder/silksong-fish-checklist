@@ -8,6 +8,7 @@ const FishMap = (() => {
   const LANDMARK_FAR = 1.6;
   const DOT_RADIUS = 9;
   const WIDE = window.matchMedia("(min-width: 1100px)");
+  const OTHER_NAMES = { rosaries: "Rosaries", junk: "Junk" };
 
   const box = { x: 0, y: 0, w: 1, h: 1 };
   const rooms = new Map();
@@ -310,7 +311,26 @@ const FishMap = (() => {
       li.append(el("span", "pct", c.chance + "%"));
       ul.append(li);
     }
-    tip.append(list.length ? ul : el("div", "none", "No fish"));
+    if (list.length)
+      tip.append(ul);
+    const other = m.other || [];
+    if (other.some(o => o.kind === "none")) {
+      tip.append(el("div", "none", "Nothing ever bites here."));
+    } else if (other.length) {
+      tip.append(el("div", "also", list.length ? "Also" : "No fish, only"));
+      const more = el("ul", "other");
+      for (const o of other) {
+        const li = el("li");
+        li.append(el("span", null, OTHER_NAMES[o.kind] || o.name));
+        if (o.once)
+          li.append(el("span", "tag", "ONE-OFF"));
+        li.append(el("span", "pct", o.chance != null ? o.chance + "%" : "Lifeblood Lure"));
+        more.append(li);
+      }
+      tip.append(more);
+    } else if (!list.length) {
+      tip.append(el("div", "none", "No fish"));
+    }
     tip.hidden = false;
     if (clientX != null) {
       const r = view.getBoundingClientRect();

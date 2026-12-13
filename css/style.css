@@ -977,3 +977,20 @@ footer a {
 .map-tip .none {
   color: var(--muted);
 }
+
+.map-tip .also {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.map-tip .other li {
+  color: #b5c8c3;
+}
+
+.map-tip .other .tag {
+  color: var(--caught);
+}

@@ -49,7 +49,8 @@ SCAN_VERSION = 2  # scene scan cache format
 
 TIER = {0: "Common", 1: "Uncommon", 2: "Rare"}
 LURE_REGULAR, LURE_LAVA, LURE_LIFEBLOOD = 0, 1, 2
-BEHAVIOUR_BOSS = 8
+BEHAVIOUR_ITEM, BEHAVIOUR_CURRENCY, BEHAVIOUR_JUNK, BEHAVIOUR_BOSS, BEHAVIOUR_NONE = 5, 6, 7, 8, 9
+EXTRA_ORDER = ["item", "boss", "rosaries", "junk", "none"]
 BOSS_NAMES = {"Boss Blue Angel": "Plasmidia"}
 
 # Scene name -> (area, sub-location). Scenes not listed fall through to PREFIX.
@@ -514,10 +515,62 @@ def clip_rect(rect, frame):
     return [round(x0, 1), round(y0, 1), round(x1 - x0, 1), round(y1 - y0, 1)]
 
 
-def write_map_js(path, game_map, spots, scene_names):
+def spot_extras(spots, assets, item_names):
+    """Catches besides fish, per spot: (scene, idx) -> [{kind, name, chance}].
+
+    kind is "item" (a one-off item; once marks a roll that pays out once, checked before the
+    table each cast), "boss", "rosaries", "junk" or "none" (the spot never bites). chance is
+    the base % per cast with the spot's own lure; the boss has none (it needs the Lifeblood Lure).
+    """
+    out = {}
+    for s in spots:
+        lure = LURE_LAVA if s["lava"] else LURE_REGULAR
+        entries = [(e["Probability"], assets[e["Reelbug"]["m_PathID"]])
+                   for e in assets[s["group"]]["tree"]["reelbugGroup"]
+                   if e["Probability"] > 0 and e["Reelbug"]["m_PathID"] in assets]
+        allowed = [(p, ref) for p, ref in entries if ref["tree"]["requiredLureType"] in (-1, lure)]
+        total = sum(p for p, _ in allowed) or 1
+        extras, sums = [], defaultdict(float)
+        if s["persistent"] in assets:
+            ref = assets[assets[s["persistent"]]["tree"]["reelbugGroup"][0]["Reelbug"]["m_PathID"]]
+            name = item_names.get(ref["tree"]["collectibleItem"]["m_PathID"], ref["name"])
+            extras.append({"kind": "item", "name": name, "chance": round(s["chance"]), "once": 1})
+        for p, ref in entries:
+            if ref["tree"]["behaviour"] == BEHAVIOUR_BOSS:
+                extras.append({"kind": "boss", "name": BOSS_NAMES.get(ref["name"], ref["name"]), "chance": None})
+        for p, ref in allowed:
+            behaviour = ref["tree"]["behaviour"]
+            if behaviour == BEHAVIOUR_ITEM:
+                name = item_names.get(ref["tree"]["collectibleItem"]["m_PathID"], ref["name"])
+                extras.append({"kind": "item", "name": name, "chance": round(p / total * 100)})
+            elif behaviour == BEHAVIOUR_CURRENCY:
+                sums["rosaries"] += p
+            elif behaviour == BEHAVIOUR_JUNK:
+                sums["junk"] += p
+            elif behaviour == BEHAVIOUR_NONE:
+                sums["none"] += p
+        for kind, p in sums.items():
+            extras.append({"kind": kind, "name": kind, "chance": round(p / total * 100)})
+        out[(s["scene"], s["idx"])] = extras
+    return out
+
+
+def room_extras(spot_lists):
+    """Merges the extras of a room's spots: one entry per kind and name, at its best chance."""
+    merged = {}
+    for extras in spot_lists:
+        for e in extras:
+            key = (e["kind"], e["name"])
+            if key not in merged or (e["chance"] or 0) > (merged[key]["chance"] or 0):
+                merged[key] = e
+    return sorted(merged.values(), key=lambda e: (EXTRA_ORDER.index(e["kind"]), -(e["chance"] or 0), e["name"]))
+
+
+def write_map_js(path, game_map, spots, extras, scene_names):
     """MAP: the traced in-game map with every fishing room and spot on it, in SVG units.
 
-    rooms: scene -> {name, area, note, d (outline path), box [x, y, w, h], dot, spots}; spots
+    rooms: scene -> {name, area, note, other, d (outline path), box [x, y, w, h], dot, spots};
+    other lists the catches besides fish (spot_extras merged over the room); spots
     follow the scene's spot numbers (idx), each [x, y, w, h, lava] or null when unplaced. A
     room the map does not draw has an empty d and a dot [x, y] at its map position; a scene
     without a map object (the sailing scenes) is marked offmap and has no geometry.
@@ -533,14 +586,15 @@ def write_map_js(path, game_map, spots, scene_names):
     rooms, drawn = {}, set()
     for scene in sorted(by_scene):
         area, note = place(scene)
+        other = room_extras(extras[(scene, s["idx"])] for s in by_scene[scene])
         own = next((game_map.rooms[n] for n in pieces.get(scene, []) if n.lower() == scene), None)
         if own is None:
-            rooms[scene] = {"name": scene, "area": area, "note": note, "offmap": 1, "spots": []}
+            rooms[scene] = {"name": scene, "area": area, "note": note, "other": other, "offmap": 1, "spots": []}
             continue
         loops = [loop for n in pieces[scene] for loop in game_map.outline(game_map.rooms[n])]
         drawn.update(pieces[scene])
         pts = [p for loop in loops for p in loop]
-        rooms[scene] = {"name": own["name"], "area": area, "note": note, "d": path_data(loops)}
+        rooms[scene] = {"name": own["name"], "area": area, "note": note, "other": other, "d": path_data(loops)}
         if pts:
             x0, y0 = min(p[0] for p in pts), min(p[1] for p in pts)
             x1, y1 = max(p[0] for p in pts), max(p[1] for p in pts)
@@ -638,6 +692,10 @@ def main():
         if s["persistent"] in assets:
             ref = assets[s["persistent"]]["tree"]["reelbugGroup"][0]["Reelbug"]["m_PathID"]
             item_pids.add(assets[ref]["tree"]["collectibleItem"]["m_PathID"])
+        for e in assets[s["group"]]["tree"]["reelbugGroup"]:
+            ref = assets.get(e["Reelbug"]["m_PathID"])
+            if ref and ref["tree"]["behaviour"] == BEHAVIOUR_ITEM:
+                item_pids.add(ref["tree"]["collectibleItem"]["m_PathID"])
     item_names = collectable_names(bundles["collectableitems.bundle"], item_pids, loc)
 
     existing = read_existing(args.out)
@@ -648,7 +706,7 @@ def main():
 
     print("tracing the game map")
     game_map = GameMap(aa_dir, {pid: name for name, pid in script_ids.items()}, loc)
-    write_map_js(args.map_out, game_map, spots, set(scenes))
+    write_map_js(args.map_out, game_map, spots, spot_extras(spots, assets, item_names), set(scenes))
 
 
 if __name__ == "__main__":
