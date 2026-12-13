@@ -373,8 +373,20 @@ class GameMap:
             lines[(label["x"], label["y"])] = label["line"] + 1
 
     def _image(self, room, tinted=False):
-        """The room's sprite as RGBA, flipped as drawn; tinted multiplies in its renderer colour."""
-        img = self.sprites[room["sprite"]].read().image.convert("RGBA")
+        """The room's sprite over its whole rect as RGBA, flipped as drawn.
+
+        UnityPy returns only the packed texture rectangle of an atlas sprite; textureRectOffset
+        places it inside the sprite's rect, measured from the bottom left. tinted multiplies in
+        the renderer colour.
+        """
+        s = self.sprites[room["sprite"]].read()
+        img = s.image.convert("RGBA")
+        rw, rh = round(s.m_Rect.width), round(s.m_Rect.height)
+        if img.size != (rw, rh):
+            off = s.m_RD.textureRectOffset
+            full = Image.new("RGBA", (rw, rh))
+            full.paste(img, (round(off.x), rh - round(off.y) - img.height))
+            img = full
         if room["flip"][0]:
             img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         if room["flip"][1]:
