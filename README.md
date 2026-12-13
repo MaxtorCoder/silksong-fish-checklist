@@ -12,7 +12,7 @@ A checklist of all 60 catches for the Angler / Reeler's Memento in Hollow Knight
 - A loot table lists the one-off items (and the boss) you can fish up.
 - The progress bar marks the unlocks at 12 (Wish, see all species), 22 (Lava Lure) and 36 (Lifeblood Lure key).
 
-`#map` in the address opens the map, `#map/<number>` opens it on that fish (`#map/54` for Golsac).
+The Changelog button lists what changed (a dot marks news for returning visitors); add an entry at the top of `data/changelog.js` with each release. `#map` in the address opens the map, `#map/<number>` opens it on that fish (`#map/54` for Golsac).
 
 ## Files
 
@@ -22,6 +22,8 @@ A checklist of all 60 catches for the Angler / Reeler's Memento in Hollow Knight
 | `css/style.css` | styles |
 | `js/checklist.js` | cards, filters, progress |
 | `js/map-view.js` | the map panel |
+| `js/changelog.js` | the changelog dialog |
+| `data/changelog.js` | `CHANGELOG`, written by hand, newest first |
 | `data/fish.js` | `FISH` and `LOOT`, generated |
 | `data/map.js` | `MAP`, generated |
 | `images/fish/` | fish icons |

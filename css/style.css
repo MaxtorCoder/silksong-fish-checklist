@@ -70,6 +70,128 @@ h1 {
   font-size: 13px;
 }
 
+.links {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  align-self: center;
+}
+
+.link-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  padding: 4px 10px;
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--text);
+  border-color: #3a6560;
+}
+
+.link-button svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.new-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--caught);
+}
+
+.new-dot[hidden] {
+  display: none;
+}
+
+/* Changelog dialog */
+
+.changelog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(80vh, 720px);
+  padding: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+.changelog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.changelog-inner {
+  padding: 14px 18px 18px;
+}
+
+.changelog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.changelog-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.changelog-close {
+  width: 30px;
+  height: 28px;
+  background: var(--panel-hi);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.changelog-body section + section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.changelog-body h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 8px 0 6px;
+  font-size: 14.5px;
+}
+
+.changelog-body time {
+  color: var(--caught);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-body ul {
+  margin: 0;
+  padding-left: 18px;
+  color: #c4d4d0;
+  font-size: 13px;
+}
+
+.changelog-body li + li {
+  margin-top: 4px;
+}
+
 .bar {
   position: relative;
   height: 10px;
