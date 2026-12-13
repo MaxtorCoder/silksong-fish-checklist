@@ -4,120 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Silksong: Sea of Sorrow - Fish Checklist</title>
-<meta name="description" content="Checklist of all 60 catches for the Angler / Reeler's Memento in Hollow Knight: Silksong - Sea of Sorrow, with locations, lures and maps.">
+<meta name="description" content="Checklist of all 60 catches for the Angler / Reeler's Memento in Hollow Knight: Silksong - Sea of Sorrow, with locations, lures and an interactive map of every fishing spot.">
 <link rel="icon" href="images/fish/01-spindlefin.png">
-<style>
-:root {
-  --bg: #0a1316;
-  --panel: #11201f;
-  --panel-hi: #162a29;
-  --line: #24403d;
-  --text: #dfe9e6;
-  --muted: #8aa39e;
-  --accent: #5fd3bf;
-  --regular: #79b8dd;
-  --lava: #f0874a;
-  --lifeblood: #8fe6ff;
-  --caught: #e6c46a;
-  --dlc: #9aa6ff;
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
-header { position: sticky; top: 0; z-index: 5; background: rgba(10, 19, 22, 0.96); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); padding: 14px 20px 12px; }
-.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
-h1 { margin: 0; font-size: 20px; letter-spacing: 0.02em; }
-.count { font-size: 20px; font-weight: 700; color: var(--caught); font-variant-numeric: tabular-nums; }
-.next { color: var(--muted); font-size: 13px; }
-.bar { position: relative; height: 10px; margin: 12px 0 22px; background: var(--panel-hi); border: 1px solid var(--line); border-radius: 6px; }
-.fill { height: 100%; width: 0; background: linear-gradient(90deg, #3aa996, var(--caught)); border-radius: 5px; transition: width 0.25s; }
-.tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--muted); }
-.tick.done { background: var(--caught); }
-.tick span { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--muted); }
-.tick.done span { color: var(--caught); }
-.controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
-input[type=search] { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 6px 10px; min-width: 220px; font: inherit; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.seg button { background: var(--panel); color: var(--muted); border: 0; padding: 6px 11px; font: inherit; cursor: pointer; }
-.seg button + button { border-left: 1px solid var(--line); }
-.seg button.on { background: var(--panel-hi); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
-label.opt { color: var(--muted); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
-button.reset { margin-left: auto; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 6px 11px; font: inherit; cursor: pointer; }
-button.reset:hover { color: var(--text); }
-.lurestats { color: var(--muted); font-size: 12px; margin-top: 8px; }
-.lurestats b { font-weight: 600; }
-main { padding: 18px 20px 40px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
-.card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; user-select: none; transition: border-color 0.15s, background 0.15s; }
-.card:hover { border-color: #3a6560; }
-.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.card.caught { border-color: var(--caught); background: #1a2219; }
-.card .num { position: absolute; top: 10px; left: 12px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.card .box { position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; border: 2px solid var(--muted); border-radius: 5px; display: grid; place-items: center; font-weight: 700; color: #0a1316; }
-.card.caught .box { background: var(--caught); border-color: var(--caught); }
-.card.caught .box::after { content: "\2713"; font-size: 15px; }
-.art { height: 120px; display: grid; place-items: center; margin: 6px 0 8px; }
-.art img { max-height: 110px; max-width: 110px; image-rendering: auto; }
-.card:not(.caught) .art img { filter: saturate(0.85); }
-.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.name { font-size: 16px; font-weight: 650; }
-.lure { border: 1px solid currentColor; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.where { margin: 8px 0; padding: 7px 10px 8px; background: #0c1918; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; }
-.where .label { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 3px; }
-.where .label svg { width: 11px; height: 11px; fill: currentColor; }
-.where.dlc { border-left-color: var(--dlc); background: #11152a; }
-.where.dlc .label { color: var(--dlc); }
-.tag { align-self: center; font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--dlc); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; line-height: 14px; }
-#region button[data-v=dlc].on { box-shadow: inset 0 -2px 0 var(--dlc); }
-.lurestats .sep { margin: 0 8px; color: var(--line); }
-.where .label { justify-content: space-between; }
-.where .label > span { display: flex; align-items: center; gap: 5px; }
-.where .label .per { color: var(--muted); font-weight: 500; letter-spacing: 0.04em; }
-.spot { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 8px; padding: 3px 0; }
-.spot + .spot { border-top: 1px solid rgba(36, 64, 61, 0.6); }
-.place { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
-.spot.extra { display: none; }
-.where.open .spot.extra, .spot.extra.hit { display: grid; }
-.spot.hit .area { color: var(--accent); }
-.area { font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer; text-decoration: underline dotted transparent; text-underline-offset: 3px; }
-.area:hover { color: var(--accent); text-decoration-color: currentColor; }
-.chance { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
-.spot.best .chance { color: var(--caught); font-weight: 650; }
-.note { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); }
-.tag.lava { color: var(--lava); }
-.more { background: none; border: 0; color: var(--accent); font: inherit; font-size: 12px; padding: 4px 0 0; cursor: pointer; }
-.more:hover { text-decoration: underline; }
-.tier { font-weight: 600; }
-.tier.Uncommon { color: #7fd0a8; }
-.tier.Rare { color: #f0a3e0; }
-.hint { font-size: 12.5px; font-style: italic; color: #b5c8c3; margin: 0 0 6px; }
-.hint b { font-style: normal; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
-.loot { margin-top: 28px; }
-.loot h2 { font-size: 17px; margin: 0 0 4px; }
-.loot p { color: var(--muted); font-size: 12.5px; margin: 0 0 10px; }
-.loot table { border-collapse: collapse; width: 100%; max-width: 900px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.loot th, .loot td { text-align: left; padding: 8px 12px; border-top: 1px solid var(--line); vertical-align: top; font-size: 13px; }
-.loot th { border-top: 0; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; background: var(--panel-hi); }
-.loot td.item { font-weight: 600; white-space: nowrap; }
-.loot .row + .row { margin-top: 3px; }
-.loot .pct { color: var(--caught); font-variant-numeric: tabular-nums; margin-left: 6px; }
-select { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 6px 8px; font: inherit; cursor: pointer; }
-.lure.Regular { color: var(--regular); }
-.lure.Lava { color: var(--lava); }
-.lure.Lifeblood { color: var(--lifeblood); }
-.desc { font-size: 12.5px; color: var(--muted); margin: 0; }
-.map { display: block; margin-top: 10px; width: 100%; border-radius: 6px; border: 1px solid var(--line); cursor: zoom-in; }
-body.nomaps .map { display: none; }
-.hidden { display: none; }
-.empty { color: var(--muted); padding: 30px 0; text-align: center; }
-.lightbox { position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, 0.85); display: none; place-items: center; cursor: zoom-out; }
-.lightbox.open { display: grid; }
-.lightbox img { max-width: 92vw; max-height: 88vh; border-radius: 8px; }
-footer { color: var(--muted); font-size: 12px; padding: 0 20px 30px; }
-footer a { color: var(--accent); }
-</style>
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header>
+<header id="header">
   <div class="top">
     <h1>Sea of Sorrow - Fish Checklist</h1>
     <span class="count" id="count">0 / 60</span>
@@ -143,314 +35,54 @@ footer a { color: var(--accent); }
       <button data-v="Lifeblood">Lifeblood</button>
     </div>
     <select id="area" aria-label="Area"><option value="all">All areas</option></select>
-    <label class="opt"><input type="checkbox" id="maps" checked> Location maps</label>
+    <button class="map-toggle" id="mapToggle" aria-pressed="false" aria-controls="mapPanel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
+      Map
+    </button>
     <button class="reset" id="reset">Reset</button>
   </div>
   <div class="lurestats" id="lurestats"></div>
 </header>
-<main>
-  <div class="grid" id="grid"></div>
-  <div class="empty hidden" id="empty">No fish match these filters.</div>
-  <section class="loot">
-    <h2>Fishing loot</h2>
-    <p>Besides fish, some spots hide a one-off item: every cast there has this chance to hook it until you reel it in. Lava spots need the Lava Lure.</p>
-    <table>
-      <thead><tr><th>Catch</th><th>Where</th></tr></thead>
-      <tbody id="loot"></tbody>
-    </table>
-  </section>
-</main>
+<div class="layout">
+  <main>
+    <div class="grid" id="grid"></div>
+    <div class="empty hidden" id="empty">No fish match these filters.</div>
+    <section class="loot">
+      <h2>Fishing loot</h2>
+      <p>Besides fish, some spots hide a one-off item: every cast there has this chance to hook it until you reel it in. Lava spots need the Lava Lure.</p>
+      <table>
+        <thead><tr><th>Catch</th><th>Where</th></tr></thead>
+        <tbody id="loot"></tbody>
+      </table>
+    </section>
+  </main>
+  <aside class="map-panel" id="mapPanel" aria-label="Map of fishing spots" hidden>
+    <div class="map-bar">
+      <div class="map-title" id="mapTitle"></div>
+      <div class="map-tools">
+        <button id="mapZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+        <button id="mapZoomOut" title="Zoom out" aria-label="Zoom out">&minus;</button>
+        <button id="mapFit" title="Fit the highlighted rooms">Fit</button>
+        <button id="mapClose" title="Close the map" aria-label="Close the map">&times;</button>
+      </div>
+    </div>
+    <div class="map-view" id="mapView">
+      <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="map-tip" id="mapTip" hidden></div>
+    </div>
+    <div class="map-legend" id="mapLegend"></div>
+  </aside>
+</div>
 <footer>
   Click a card (or focus it and press Space) to mark it caught. Progress is saved in this browser.
-  Locations, catch chances, rarity and hints come from the game files; chances are the base odds per cast in the best spot of each area, and every cast that misses a fish raises its odds until it is caught.
-  Descriptions, icons and maps from the Steam guide <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3854502960">All Fish/Catches for the Angler / Reeler's Memento</a>.
+  Locations, catch chances, rarity, hints, descriptions and the map come from the game files; chances are the base odds per cast, and every cast that misses a fish raises its odds until it is caught.
+  On the map, drag to pan, scroll or pinch to zoom, and hover or tap a room to see what lives there. The Sea of Sorrow islands are drawn in their own boxes, as the game shows them.
+  Fish icons from the Steam guide <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3854502960">All Fish/Catches for the Angler / Reeler's Memento</a>.
   Talk to Saltservant Scratch in Saltbreak Manor to see which species you are missing.
 </footer>
-<div class="lightbox" id="lightbox"><img alt=""></div>
-<script src="fish.js"></script>
-<script>
-const KEY = "silksong-sea-of-sorrow-fish";
-const MILESTONES = [
-  { at: 12, label: "12: Wish, see all species" },
-  { at: 22, label: "22: Lava Lure" },
-  { at: 36, label: "36: Lifeblood Lure key" },
-];
-const LURES = ["Regular", "Lava", "Lifeblood"];
-
-let caught = new Set();
-try { caught = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (e) {}
-const state = { region: "all", show: "all", lure: "all", area: "all", q: "" };
-const DLC_AREAS = new Set([
-  "Pharloom Bay", "Twin Isles", "Clambite Cove", "The Salty Shell", "Sharpshoal Reef",
-  "The Pillars", "Gamorga", "Scourer's Fort", "Saltbreak Manor", "Drowned Depths",
-]);
-const isDlcArea = area => DLC_AREAS.has(area.replace("’", "'"));
-const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>';
-
-const SHOWN_SPOTS = 3;
-
-for (const f of FISH) {
-  for (const s of f.spots)
-    s.dlc = isDlcArea(s.area);
-  f.dlc = f.spots.some(s => s.dlc);
-  f.base = f.spots.some(s => !s.dlc);
-  f.search = [f.name, f.num, f.desc, f.hint, ...f.spots.map(s => s.area + " " + s.note)].join(" ").toLowerCase();
-}
-const AREAS = [...new Set(FISH.flatMap(f => f.spots.map(s => s.area)))].sort();
-const cards = new Map();
-const spotRows = [];
-const $ = id => document.getElementById(id);
-
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify([...caught].sort((a, b) => a - b))); } catch (e) {}
-}
-
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
-}
-
-function build() {
-  const grid = $("grid");
-  for (const f of FISH) {
-    const card = el("div", "card");
-    card.tabIndex = 0;
-    card.setAttribute("role", "checkbox");
-    const num = el("span", "num", "#" + String(f.num).padStart(2, "0") + " · ");
-    num.append(el("span", "tier " + f.tier, f.tier));
-    card.append(num);
-    card.append(el("span", "box"));
-    const art = el("div", "art");
-    const img = el("img");
-    img.src = f.img;
-    img.alt = f.name;
-    art.append(img);
-    card.append(art);
-    const head = el("div", "head");
-    head.append(el("span", "name", f.name));
-    head.append(el("span", "lure " + f.lure, f.lure + " lure"));
-    card.append(head);
-    card.append(buildWhere(f));
-    const hint = el("p", "hint", f.hint);
-    hint.prepend(el("b", null, "Hint"));
-    card.append(hint);
-    card.append(el("p", "desc", f.desc));
-    if (f.map) {
-      const map = el("img", "map");
-      map.src = f.map;
-      map.alt = "Location of " + f.name;
-      map.addEventListener("click", ev => { ev.stopPropagation(); openLightbox(map.src); });
-      card.append(map);
-    }
-    card.addEventListener("click", () => toggle(f.num));
-    card.addEventListener("keydown", ev => {
-      if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); toggle(f.num); }
-    });
-    cards.set(f.num, card);
-    grid.append(card);
-  }
-  const select = $("area");
-  for (const [label, dlc] of [["Sea of Sorrow (DLC)", true], ["Base game", false]]) {
-    const group = document.createElement("optgroup");
-    group.label = label;
-    for (const a of AREAS.filter(a => isDlcArea(a) === dlc))
-      group.append(new Option(a, a));
-    select.append(group);
-  }
-  const bar = $("bar");
-  for (const m of MILESTONES) {
-    const t = el("div", "tick");
-    t.style.left = (m.at / FISH.length * 100) + "%";
-    t.dataset.at = m.at;
-    t.append(el("span", null, m.label));
-    bar.append(t);
-  }
-  buildLoot();
-}
-
-function placeEl(s) {
-  const place = el("span", "place");
-  const area = el("span", "area", s.area);
-  area.title = "Show all fish in " + s.area;
-  area.addEventListener("click", ev => { ev.stopPropagation(); setArea(s.area); });
-  place.append(area);
-  if (s.dlc)
-    place.append(el("span", "tag", "DLC"));
-  if (s.lava)
-    place.append(el("span", "tag lava", "LAVA"));
-  return place;
-}
-
-// Areas sorted by catch chance; the first SHOWN_SPOTS are listed, the rest behind a toggle.
-function buildWhere(f) {
-  const where = el("div", f.base ? "where" : "where dlc");
-  const label = el("div", "label");
-  const left = el("span");
-  left.innerHTML = PIN + "Caught at";
-  label.append(left, el("span", "per", "chance / cast"));
-  where.append(label);
-  f.spots.forEach((s, i) => {
-    const row = el("div", "spot" + (i === 0 ? " best" : "") + (i >= SHOWN_SPOTS ? " extra" : ""));
-    row.append(placeEl(s));
-    const chance = el("span", "chance", s.chance + "%");
-    chance.title = "Base chance per cast in the best spot" + (s.rooms > 1 ? " (" + s.rooms + " rooms here)" : "");
-    row.append(chance);
-    const notes = [s.note, s.rooms > 1 ? s.rooms + " rooms" : ""].filter(Boolean).join(" · ");
-    if (notes)
-      row.append(el("span", "note", notes));
-    where.append(row);
-    spotRows.push({ row, area: s.area });
-  });
-  const extra = f.spots.length - SHOWN_SPOTS;
-  if (extra > 0) {
-    const more = el("button", "more", "+" + extra + " more " + (extra === 1 ? "area" : "areas"));
-    more.addEventListener("click", ev => {
-      ev.stopPropagation();
-      const open = where.classList.toggle("open");
-      more.textContent = open ? "Show fewer" : "+" + extra + " more " + (extra === 1 ? "area" : "areas");
-    });
-    where.append(more);
-  }
-  return where;
-}
-
-function buildLoot() {
-  const body = $("loot");
-  for (const item of LOOT) {
-    const tr = el("tr");
-    tr.append(el("td", "item", item.name));
-    const td = el("td");
-    for (const w of item.where) {
-      const row = el("div", "row");
-      row.append(placeEl({ ...w, dlc: isDlcArea(w.area) }));
-      if (w.note)
-        row.append(el("span", "note", " " + w.note + " "));
-      row.append(el("span", "pct", w.chance != null ? w.chance + "% / cast" : "needs Lifeblood Lure"));
-      td.append(row);
-    }
-    tr.append(td);
-    body.append(tr);
-  }
-}
-
-function toggle(num) {
-  if (caught.has(num)) caught.delete(num); else caught.add(num);
-  save();
-  update();
-}
-
-function matches(f) {
-  const has = caught.has(f.num);
-  if (state.region === "dlc" && !f.dlc) return false;
-  if (state.region === "base" && !f.base) return false;
-  if (state.show === "caught" && !has) return false;
-  if (state.show === "missing" && has) return false;
-  if (state.lure !== "all" && !f.lures.includes(state.lure)) return false;
-  if (state.area !== "all" && !f.spots.some(s => s.area === state.area)) return false;
-  return !state.q || f.search.includes(state.q);
-}
-
-function update() {
-  let visible = 0;
-  for (const f of FISH) {
-    const card = cards.get(f.num);
-    const has = caught.has(f.num);
-    card.classList.toggle("caught", has);
-    card.setAttribute("aria-checked", has);
-    const show = matches(f);
-    card.classList.toggle("hidden", !show);
-    if (show) visible++;
-  }
-  $("empty").classList.toggle("hidden", visible > 0);
-  for (const s of spotRows)
-    s.row.classList.toggle("hit", s.area === state.area);
-
-  const n = caught.size;
-  $("count").textContent = n + " / " + FISH.length;
-  $("fill").style.width = (n / FISH.length * 100) + "%";
-  for (const t of document.querySelectorAll(".tick")) t.classList.toggle("done", n >= +t.dataset.at);
-  const next = MILESTONES.find(m => n < m.at);
-  $("next").textContent = n === FISH.length ? "All species caught."
-    : next ? "Next: " + next.label.replace(/^\d+: /, "") + " at " + next.at + " (" + (next.at - n) + " to go)"
-    : (FISH.length - n) + " to go";
-
-  const stat = (label, color, all) =>
-    '<b style="color: var(--' + color + ')">' + label + "</b> " + all.filter(f => caught.has(f.num)).length + "/" + all.length;
-  $("lurestats").innerHTML =
-    stat("Sea of Sorrow", "dlc", FISH.filter(f => f.dlc)) + " &middot; " +
-    stat("Base game", "accent", FISH.filter(f => f.base)) +
-    '<span class="sep">|</span>' +
-    LURES.map(l => stat(l, l.toLowerCase(), FISH.filter(f => f.lure === l))).join(" &middot; ");
-
-  for (const opt of $("area").options) {
-    if (opt.value === "all")
-      continue;
-    const all = FISH.filter(f => f.spots.some(s => s.area === opt.value));
-    const got = all.filter(f => caught.has(f.num)).length;
-    opt.textContent = opt.value + "  (" + got + "/" + all.length + ")" + (got === all.length ? " ✓" : "");
-  }
-}
-
-function inRegion(area, region) {
-  return region === "all" || area === "all" || isDlcArea(area) === (region === "dlc");
-}
-
-function setArea(area) {
-  if (!inRegion(area, state.region))
-    setRegion("all", false);
-  state.area = area;
-  $("area").value = area;
-  update();
-  window.scrollTo({ top: 0 });
-}
-
-function setRegion(region, refresh = true) {
-  state.region = region;
-  markSegment("region", region);
-  for (const group of $("area").querySelectorAll("optgroup"))
-    group.hidden = region !== "all" && (group.label.includes("DLC") !== (region === "dlc"));
-  if (!inRegion(state.area, region)) {
-    state.area = "all";
-    $("area").value = "all";
-  }
-  if (refresh)
-    update();
-}
-
-function markSegment(id, value) {
-  for (const b of $(id).children)
-    b.classList.toggle("on", b.dataset.v === value);
-}
-
-function segment(id, onChange) {
-  $(id).addEventListener("click", ev => {
-    const b = ev.target.closest("button");
-    if (b)
-      onChange(b.dataset.v);
-  });
-}
-
-function openLightbox(src) {
-  const lb = $("lightbox");
-  lb.querySelector("img").src = src;
-  lb.classList.add("open");
-}
-
-$("lightbox").addEventListener("click", () => $("lightbox").classList.remove("open"));
-document.addEventListener("keydown", ev => { if (ev.key === "Escape") $("lightbox").classList.remove("open"); });
-$("q").addEventListener("input", ev => { state.q = ev.target.value.trim().toLowerCase(); update(); });
-$("area").addEventListener("change", ev => setArea(ev.target.value));
-$("maps").addEventListener("change", ev => document.body.classList.toggle("nomaps", !ev.target.checked));
-$("reset").addEventListener("click", () => {
-  if (caught.size && confirm("Clear all " + caught.size + " caught fish?")) { caught.clear(); save(); update(); }
-});
-segment("region", v => setRegion(v));
-segment("show", v => { state.show = v; markSegment("show", v); update(); });
-segment("lure", v => { state.lure = v; markSegment("lure", v); update(); });
-build();
-update();
-</script>
+<script src="data/fish.js"></script>
+<script src="data/map.js"></script>
+<script src="js/map-view.js"></script>
+<script src="js/checklist.js"></script>
 </body>
 </html>

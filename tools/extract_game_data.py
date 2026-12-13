@@ -1,12 +1,13 @@
-"""Regenerates fish.js from a Hollow Knight: Silksong install.
+"""Regenerates data/fish.js and data/map.js from a Hollow Knight: Silksong install.
 
     python tools/extract_game_data.py --game "<Steam>/steamapps/common/Hollow Knight Silksong"
 
 Reads the fishing catch tables, rarity, in-game hints, descriptions and every
 fishing spot in every scene from the game's Addressables bundles and English
-localisation, then rewrites fish.js (FISH and LOOT). Fish keep their number,
-icon and map from the current fish.js, matched by name; fish not in it are
-appended and reported, since they still need an icon.
+localisation, then rewrites data/fish.js (FISH and LOOT). Fish keep their number
+and icon from the current data/fish.js, matched by name; fish not in it are
+appended and reported, since they still need an icon. data/map.js (MAP) holds the
+in-game map traced into SVG paths, with every fishing room and spot on it.
 
 Requires: pip install -r tools/requirements.txt
 """
@@ -29,6 +30,8 @@ import UnityPy  # noqa: E402
 import UnityPy.config  # noqa: E402
 from Crypto.Cipher import AES  # noqa: E402
 
+from game_map import SCALE, GameMap, path_data  # noqa: E402
+
 # AES-256-ECB key of Team Cherry's localisation TextAssets (base64, PKCS7).
 LOC_KEY = b"UKu52ePUBwetZ9wNX88o54dnfKRu0T1l"
 
@@ -41,6 +44,8 @@ DATA_BUNDLES = [
 ]
 SOURCE_CLASSES = ("ReelbugSource", "SurfaceWaterRegion", "LavaBox")
 SCENE_MANAGER_CLASS = "CustomSceneManager"
+TILEMAP_CLASS = "tk2dTileMap"
+SCAN_VERSION = 2  # scene scan cache format
 
 TIER = {0: "Common", 1: "Uncommon", 2: "Rare"}
 LURE_REGULAR, LURE_LAVA, LURE_LIFEBLOOD = 0, 1, 2
@@ -191,10 +196,11 @@ def collectable_names(path, pids, loc):
 _SCAN = {}
 
 
-def _init_worker(version, source_ids, manager_id):
+def _init_worker(version, source_ids, manager_id, tilemap_id):
     UnityPy.config.FALLBACK_UNITY_VERSION = version
     _SCAN["sources"] = source_ids
     _SCAN["manager"] = manager_id
+    _SCAN["tilemap"] = tilemap_id
 
 
 def _qmul(a, b):
@@ -208,29 +214,57 @@ def _qmul(a, b):
     )
 
 
-def _world_angle_z(gobj):
-    """World Z euler angle in degrees, folding parent rotations from the root down."""
-    transform = None
+def _angle_z(q):
+    """Z euler angle of a quaternion, in radians."""
+    x, y, z, w = q
+    return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+
+def _affine(m, n):
+    """Product m * n of 2D affine maps (a, b, c, d, tx, ty): x' = a x + c y + tx, y' = b x + d y + ty."""
+    a1, b1, c1, d1, x1, y1 = m
+    a2, b2, c2, d2, x2, y2 = n
+    return (a1 * a2 + c1 * b2, b1 * a2 + d1 * b2, a1 * c2 + c1 * d2, b1 * c2 + d1 * d2,
+            a1 * x2 + c1 * y2 + x1, b1 * x2 + d1 * y2 + y1)
+
+
+def _placement(gobj):
+    """World Z angle (degrees) of a GameObject and the world box of its BoxCollider2D.
+
+    The box is [left, bottom, right, top]; without a BoxCollider2D it is the object's position.
+    Transforms are folded from the root down.
+    """
+    transform = box = None
     for c in gobj.m_Component:
         comp = c.component.read()
-        if comp.object_reader.type.name in ("Transform", "RectTransform"):
+        kind = comp.object_reader.type.name
+        if kind in ("Transform", "RectTransform") and transform is None:
             transform = comp
-            break
+        elif kind == "BoxCollider2D" and box is None:
+            box = comp
     chain = []
     while transform is not None:
-        r = transform.m_LocalRotation
-        chain.append((r.x, r.y, r.z, r.w))
+        chain.append(transform)
         father = transform.m_Father
         transform = father.read() if father and father.m_PathID else None
     q = (0.0, 0.0, 0.0, 1.0)
-    for r in reversed(chain):
-        q = _qmul(q, r)
-    x, y, z, w = q
-    return math.degrees(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))) % 360
+    m = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+    for t in reversed(chain):
+        r, p, s = t.m_LocalRotation, t.m_LocalPosition, t.m_LocalScale
+        q = _qmul(q, (r.x, r.y, r.z, r.w))
+        a = _angle_z((r.x, r.y, r.z, r.w))
+        m = _affine(m, (math.cos(a) * s.x, math.sin(a) * s.x, -math.sin(a) * s.y, math.cos(a) * s.y, p.x, p.y))
+    corners = [(0.0, 0.0)]
+    if box is not None:
+        o, size = box.m_Offset, box.m_Size
+        corners = [(o.x + i * size.x / 2, o.y + j * size.y / 2) for i in (-1, 1) for j in (-1, 1)]
+    pts = [(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]) for x, y in corners]
+    rect = [round(f(p[k] for p in pts), 2) for f, k in ((min, 0), (min, 1), (max, 0), (max, 1))]
+    return math.degrees(_angle_z(q)) % 360, rect
 
 
 def _scan_scene(path):
-    """Fishing spots and map zone of one scene bundle."""
+    """Fishing spots, tilemap size and map zone of one scene bundle."""
     rows = []
     for obj in UnityPy.load(path).objects:
         if obj.type.name != "MonoBehaviour":
@@ -242,12 +276,15 @@ def _scan_scene(path):
         script = struct.unpack_from("<q", raw, 20)[0]
         if script == _SCAN["manager"]:
             rows.append({"kind": "scene", "zone": obj.read_typetree().get("mapZone")})
+        elif script == _SCAN["tilemap"]:
+            tree = obj.read_typetree()
+            rows.append({"kind": "tilemap", "w": tree["width"], "h": tree["height"]})
         elif script in _SCAN["sources"]:
             tree = obj.read_typetree()
             try:
-                angle = _world_angle_z(obj.read().m_GameObject.read())
+                angle, rect = _placement(obj.read().m_GameObject.read())
             except Exception:
-                angle = None
+                angle, rect = None, None
             rows.append({
                 "kind": "source",
                 "class": _SCAN["sources"][script],
@@ -257,6 +294,7 @@ def _scan_scene(path):
                 "reject": tree.get("rejectReelbugLure"),
                 "lavafall": tree.get("isLavaFall"),
                 "angle_z": angle,
+                "rect": rect,
             })
     return os.path.basename(path)[:-len(".bundle")], rows
 
@@ -266,7 +304,8 @@ def scan_scenes(aa_dir, version, script_ids, jobs):
     paths = sorted(os.path.join(scene_dir, f) for f in os.listdir(scene_dir) if f.endswith(".bundle"))
     sources = {script_ids[c]: c for c in SOURCE_CLASSES}
     result = {}
-    with Pool(jobs, _init_worker, (version, sources, script_ids[SCENE_MANAGER_CLASS])) as pool:
+    init = (version, sources, script_ids[SCENE_MANAGER_CLASS], script_ids[TILEMAP_CLASS])
+    with Pool(jobs, _init_worker, init) as pool:
         for i, (name, rows) in enumerate(pool.imap_unordered(_scan_scene, paths), 1):
             result[name] = rows
             if i % 100 == 0 or i == len(paths):
@@ -287,7 +326,11 @@ def place(scene):
 
 
 def fishable_spots(scenes, assets):
-    """Every spot that can take a cast: scene, area, lava, catch table, one-off item table."""
+    """Every spot that can take a cast: scene, area, lava, catch table, one-off item table.
+
+    rect is the spot's water or lava box in scene units, tilemap the scene's size, and idx
+    the spot's number within its scene.
+    """
     settings = next(v for v in assets.values() if v["script"] == "Reelbugs")["tree"]
     zone_default = [p["m_PathID"] for p in settings["mapZoneDefaultGroups"]]
     spots = []
@@ -295,6 +338,9 @@ def fishable_spots(scenes, assets):
         if scene in SKIP_SCENES:
             continue
         zone = next((r["zone"] for r in rows if r["kind"] == "scene"), None)
+        tilemaps = [(r["w"], r["h"]) for r in rows if r["kind"] == "tilemap"]
+        tilemap = max(tilemaps, key=lambda t: t[0] * t[1], default=None)
+        idx = 0
         for r in rows:
             if r["kind"] != "source" or r["reject"] or r["lavafall"]:
                 continue
@@ -308,7 +354,9 @@ def fishable_spots(scenes, assets):
             spots.append({
                 "scene": scene, "area": area, "note": note, "lava": r["class"] == "LavaBox",
                 "group": group, "persistent": r["persistent"], "chance": r["chance"],
+                "rect": r["rect"], "tilemap": tilemap, "idx": idx,
             })
+            idx += 1
     return spots
 
 
@@ -345,9 +393,11 @@ def build(assets, spots, loc, item_names, existing):
             c = max((table.get(r, 0) for r in refs), default=0)
             if c <= 0:
                 continue
-            a = areas.setdefault((s["area"], s["lava"]), {"area": s["area"], "lava": s["lava"], "chance": 0, "rooms": set(), "notes": set()})
+            a = areas.setdefault((s["area"], s["lava"]), {"area": s["area"], "lava": s["lava"], "chance": 0, "rooms": {}, "notes": set()})
             a["chance"] = max(a["chance"], c)
-            a["rooms"].add(s["scene"])
+            room = a["rooms"].setdefault(s["scene"], {"id": s["scene"], "chance": 0, "spots": []})
+            room["chance"] = max(room["chance"], c)
+            room["spots"].append(s["idx"])
             if s["note"]:
                 a["notes"].add(s["note"])
         for (area, lava), a in areas.items():
@@ -375,9 +425,9 @@ def build(assets, spots, loc, item_names, existing):
                 "note": ", ".join(sorted(a["notes"])),
                 "lava": a["lava"],
                 "chance": round(a["chance"] * 100),
-                "rooms": len(a["rooms"]),
+                "rooms": [{**r, "chance": round(r["chance"] * 100)}
+                          for r in sorted(a["rooms"].values(), key=lambda r: (-r["chance"], r["id"]))],
             } for a in spot_list],
-            "map": prev.get("map") if prev else None,
         })
         if prev is None:
             next_num += 1
@@ -407,13 +457,130 @@ def read_existing(path):
     return json.JSONDecoder().raw_decode(text, start)[0]
 
 
+def _depth(value):
+    """Nesting depth of arrays and objects: 0 for a scalar."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return 1 + max((_depth(v) for v in value), default=0)
+    return 0
+
+
+def compact_json(value, level=0):
+    """Indented JSON; arrays and objects at most two levels deep stay on one line up to 100 characters."""
+    one = json.dumps(value, ensure_ascii=False)
+    depth = _depth(value)
+    if depth == 0 or (depth <= 2 and len(one) <= 100):
+        return one
+    pad, end = "  " * (level + 1), "  " * level
+    if isinstance(value, list):
+        items = [pad + compact_json(v, level + 1) for v in value]
+        return "[\n" + ",\n".join(items) + "\n" + end + "]"
+    items = [pad + json.dumps(k, ensure_ascii=False) + ": " + compact_json(v, level + 1) for k, v in value.items()]
+    return "{\n" + ",\n".join(items) + "\n" + end + "}"
+
+
 def write_fish_js(path, fish, loot):
+    text = (
+        "// Generated by tools/extract_game_data.py. Catches in Saltservant Scratch's list order.\n"
+        "// spots: areas sorted by base catch chance per cast (%), best first; rooms: scenes in that area,\n"
+        "// each with its chance and the numbers of its spots (MAP.rooms[id].spots) that hold the catch.\n"
+        "const FISH = " + compact_json(fish) + ";\n\n"
+        "// One-off item catches (chance per cast until caught) and the boss catch.\n"
+        "const LOOT = " + compact_json(loot) + ";\n"
+    )
     with open(path, "w", encoding="utf-8", newline="\n") as out:
-        out.write("// Generated by tools/extract_game_data.py. Catches in Saltservant Scratch's list order.\n")
-        out.write("// spots: areas sorted by base catch chance per cast (%), best first.\n")
-        out.write("const FISH = " + json.dumps(fish, indent=2, ensure_ascii=False) + ";\n\n")
-        out.write("// One-off item catches (chance per cast until caught) and the boss catch.\n")
-        out.write("const LOOT = " + json.dumps(loot, indent=2, ensure_ascii=False) + ";\n")
+        out.write(text)
+
+
+def scene_of_piece(name, scene_names):
+    """The scene a map object draws: its own name, or the longest scene name it extends with '_'."""
+    key = name.lower().replace(" ", "")
+    if key in scene_names:
+        return key
+    owners = [s for s in scene_names if key.startswith(s + "_")]
+    return max(owners, key=len, default=None)
+
+
+def clip_rect(rect, frame):
+    """[x, y, w, h] cut to a frame {x, y, w, h}; None when nothing is left.
+
+    Island sea water spans the whole scene, wider than the island drawn in its inset.
+    """
+    x0, y0 = max(rect[0], frame["x"]), max(rect[1], frame["y"])
+    x1, y1 = min(rect[0] + rect[2], frame["x"] + frame["w"]), min(rect[1] + rect[3], frame["y"] + frame["h"])
+    if x1 <= x0 or y1 < y0:
+        return None
+    return [round(x0, 1), round(y0, 1), round(x1 - x0, 1), round(y1 - y0, 1)]
+
+
+def write_map_js(path, game_map, spots, scene_names):
+    """MAP: the traced in-game map with every fishing room and spot on it, in SVG units.
+
+    rooms: scene -> {name, area, note, d (outline path), box [x, y, w, h], dot, spots}; spots
+    follow the scene's spot numbers (idx), each [x, y, w, h, lava] or null when unplaced. A
+    room the map does not draw has an empty d and a dot [x, y] at its map position; a scene
+    without a map object (the sailing scenes) is marked offmap and has no geometry.
+    base: path of every other room. labels and insets come from GameMap.
+    """
+    by_scene = defaultdict(list)
+    for s in spots:
+        by_scene[s["scene"]].append(s)
+    pieces = defaultdict(list)
+    for name in game_map.rooms:
+        pieces[scene_of_piece(name, scene_names)].append(name)
+
+    rooms, drawn = {}, set()
+    for scene in sorted(by_scene):
+        area, note = place(scene)
+        own = next((game_map.rooms[n] for n in pieces.get(scene, []) if n.lower() == scene), None)
+        if own is None:
+            rooms[scene] = {"name": scene, "area": area, "note": note, "offmap": 1, "spots": []}
+            continue
+        loops = [loop for n in pieces[scene] for loop in game_map.outline(game_map.rooms[n])]
+        drawn.update(pieces[scene])
+        pts = [p for loop in loops for p in loop]
+        rooms[scene] = {"name": own["name"], "area": area, "note": note, "d": path_data(loops)}
+        if pts:
+            x0, y0 = min(p[0] for p in pts), min(p[1] for p in pts)
+            x1, y1 = max(p[0] for p in pts), max(p[1] for p in pts)
+            rooms[scene]["box"] = [round(x0), round(y0), round(x1 - x0), round(y1 - y0)]
+        else:
+            # Not drawn on the map (an interior or arena): a dot where the map places it.
+            cx, cy = round(own["x"] * SCALE), round(-own["y"] * SCALE)
+            rooms[scene]["dot"] = [cx, cy]
+            rooms[scene]["box"] = [cx - 24, cy - 24, 48, 48]
+        rooms[scene]["spots"] = []
+        inset = next((i for i in game_map.insets if i["group"] == own["group"]), None)
+        for s in sorted(by_scene[scene], key=lambda s: s["idx"]):
+            rect = game_map.scene_rect(own, s["tilemap"], s["rect"]) if s["tilemap"] and s["rect"] else None
+            if rect and inset:
+                rect = clip_rect(rect, inset)
+            rooms[scene]["spots"].append(rect + [int(s["lava"])] if rect else None)
+
+    base = [loop for name, r in game_map.rooms.items() if name not in drawn for loop in game_map.outline(r)]
+    pts = [p for r in game_map.rooms.values() for loop in game_map.outline(r) for p in loop]
+    pts += [(i["x"], i["y"]) for i in game_map.insets] + [(i["x"] + i["w"], i["y"] + i["h"]) for i in game_map.insets]
+    x0, y0 = min(p[0] for p in pts), min(p[1] for p in pts)
+    x1, y1 = max(p[0] for p in pts), max(p[1] for p in pts)
+    labels = [{k: label[k] for k in ("text", "kind", "x", "y", "line")} for label in game_map.labels]
+    insets = [{k: i[k] for k in ("title", "x", "y", "w", "h")} for i in game_map.insets]
+
+    dump = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+    with open(path, "w", encoding="utf-8", newline="\n") as out:
+        out.write("// Generated by tools/extract_game_data.py from the game's map prefab.\n")
+        out.write("// SVG units: map units x 32, y down. Island maps sit in insets right of the world map.\n")
+        out.write("const MAP = {\n")
+        out.write(f'"box":{dump([round(x0), round(y0), round(x1 - x0), round(y1 - y0)])},\n')
+        out.write(f'"labels":{dump(labels)},\n')
+        out.write(f'"insets":{dump(insets)},\n')
+        out.write(f'"base":{dump(path_data(base))},\n')
+        out.write('"rooms":{\n')
+        out.write(",\n".join(f"{dump(k)}:{dump(v)}" for k, v in rooms.items()))
+        out.write("\n}\n};\n")
+    missing = sorted(k for k, v in rooms.items() if v.get("offmap"))
+    print(f"wrote {path}: {len(rooms) - len(missing)} fishing rooms on the map"
+          + (f"; not on it: {', '.join(missing)}" if missing else ""))
 
 
 def report_changes(old, new):
@@ -431,7 +598,8 @@ def main():
     repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--game", required=True, help="Hollow Knight Silksong install folder")
-    ap.add_argument("--out", default=os.path.join(repo, "fish.js"), help="fish.js to rewrite")
+    ap.add_argument("--out", default=os.path.join(repo, "data", "fish.js"), help="fish.js to rewrite")
+    ap.add_argument("--map-out", default=os.path.join(repo, "data", "map.js"), help="map.js to rewrite")
     ap.add_argument("--cache", help="JSON file for the scene scan; reused when it exists")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     args = ap.parse_args()
@@ -449,14 +617,19 @@ def main():
     print(f"{sum(v['script'] == 'CollectableItemReelbug' for v in assets.values())} fish, "
           f"{sum(v['script'] == 'ReelbugGroup' for v in assets.values())} catch tables")
 
+    scenes = None
     if args.cache and os.path.exists(args.cache):
-        scenes = json.load(open(args.cache, encoding="utf-8"))
-        print(f"scene scan from {args.cache}")
-    else:
+        cached = json.load(open(args.cache, encoding="utf-8"))
+        if isinstance(cached, dict) and cached.get("version") == SCAN_VERSION:
+            scenes = cached["scenes"]
+            print(f"scene scan from {args.cache}")
+        else:
+            print(f"{args.cache} holds an older scan format; rescanning")
+    if scenes is None:
         print("scanning scenes")
         scenes = scan_scenes(aa_dir, version, script_ids, args.jobs)
         if args.cache:
-            json.dump(scenes, open(args.cache, "w", encoding="utf-8"))
+            json.dump({"version": SCAN_VERSION, "scenes": scenes}, open(args.cache, "w", encoding="utf-8"))
     spots = fishable_spots(scenes, assets)
     print(f"{len(spots)} fishable spots in {len({s['scene'] for s in spots})} rooms")
 
@@ -472,6 +645,10 @@ def main():
     report_changes(existing, fish)
     write_fish_js(args.out, fish, loot)
     print(f"wrote {args.out}: {len(fish)} fish, {len(loot)} loot entries")
+
+    print("tracing the game map")
+    game_map = GameMap(aa_dir, {pid: name for name, pid in script_ids.items()}, loc)
+    write_map_js(args.map_out, game_map, spots, set(scenes))
 
 
 if __name__ == "__main__":
